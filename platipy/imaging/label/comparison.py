@@ -77,6 +77,9 @@ def compute_surface_metrics(label_a, label_b, verbose=False):
     hausdorffDistance, hausdorffDistance95, meanSurfaceDistance, medianSurfaceDistance,
     maximumSurfaceDistance, sigmaSurfaceDistance, surfaceDSC
 
+    hausdorffDistance95 is the larger of the 95th percentiles of the surface distances from label_a
+    to label_b and from label_b to label_a.
+
     Args:
         label_a (sitk.Image): A mask to compare
         label_b (sitk.Image): Another mask to compare
@@ -94,6 +97,7 @@ def compute_surface_metrics(label_a, label_b, verbose=False):
     max_sd_list = []
     std_sd_list = []
     median_sd_list = []
+    hd_95_list = []
     num_points = []
     for la, lb in ((label_a, label_b), (label_b, label_a)):
         label_intensity_stat = sitk.LabelIntensityStatisticsImageFilter()
@@ -110,6 +114,11 @@ def compute_surface_metrics(label_a, label_b, verbose=False):
         std_sd_list.append(label_intensity_stat.GetStandardDeviation(1))
         median_sd_list.append(label_intensity_stat.GetMedian(1))
 
+        surface_distances = sitk.GetArrayViewFromImage(reference_distance_map)[
+            sitk.GetArrayViewFromImage(moving_label_contour) == 1
+        ]
+        hd_95_list.append(np.percentile(surface_distances.astype(float), 95))
+
         num_points.append(label_intensity_stat.GetNumberOfPixels(1))
 
     if verbose:
@@ -117,7 +126,7 @@ def compute_surface_metrics(label_a, label_b, verbose=False):
 
     mean_surf_dist = np.dot(mean_sd_list, num_points) / np.sum(num_points)
     max_surf_dist = np.max(max_sd_list)
-    hd_95 = np.percentile(max_sd_list, 95)
+    hd_95 = np.max(hd_95_list)
     std_surf_dist = np.sqrt(
         np.dot(
             num_points,
@@ -126,6 +135,7 @@ def compute_surface_metrics(label_a, label_b, verbose=False):
                 np.square(np.subtract(mean_sd_list, mean_surf_dist)),
             ),
         )
+        / np.sum(num_points)
     )
     median_surf_dist = np.mean(median_sd_list)
 
