@@ -52,7 +52,8 @@ def test_surface_metrics():
     assert np.allclose(metrics['meanSurfaceDistance'], 0.6649174304423457)
     assert np.allclose(metrics['medianSurfaceDistance'], 0.574099183082580)
     assert np.allclose(metrics['maximumSurfaceDistance'], 2.4494898319244385)
-    assert np.allclose(metrics['sigmaSurfaceDistance'], 101.78549149738755)
+    assert np.allclose(metrics['hausdorffDistance95'], 2.0)
+    assert np.allclose(metrics['sigmaSurfaceDistance'], 0.7437328929729742)
     assert np.allclose(metrics['surfaceDSC'], 1.0)
 
     # Check with larger shift
@@ -65,5 +66,21 @@ def test_surface_metrics():
     assert np.allclose(metrics['meanSurfaceDistance'], 3.842314521867095)
     assert np.allclose(metrics['medianSurfaceDistance'], 3.5163573920726776)
     assert np.allclose(metrics['maximumSurfaceDistance'], 12.24744871391589)
-    assert np.allclose(metrics['sigmaSurfaceDistance'], 392.57229390698296)
+    assert np.allclose(metrics['hausdorffDistance95'], 10.0)
+    assert np.allclose(metrics['sigmaSurfaceDistance'], 3.0580250736274053)
     assert np.allclose(metrics['surfaceDSC'], 0.5158373786407767)
+
+def test_surface_metrics_single_outlier():
+
+    label_a = sitk.Image(50,50,50, sitk.sitkUInt8)
+    label_a[15:35, 15:35, 15:35] = 1
+
+    # One stray voxel sets the maximum distance but not the 95th percentile
+    label_b = sitk.Image(label_a)
+    label_b[2, 2, 2] = 1
+
+    for labels in ((label_a, label_b), (label_b, label_a)):
+        metrics = compute_surface_metrics(*labels)
+        assert np.allclose(metrics['maximumSurfaceDistance'], np.sqrt(3 * 13**2))
+        assert metrics['hausdorffDistance95'] == 0
+        assert metrics['sigmaSurfaceDistance'] < 1
